@@ -1,31 +1,35 @@
-import tkinter as tk
-from PIL import Image, ImageTk
-import os
+import tkinter as tk  # Biblioteca para interfaces graficas
+from PIL import Image, ImageTk  # Para manipular imagens
+import os  # Para acessar arquivos locais
 
-from mesa import Mesa
-from jogador import Jogador
-from avaliador import PokerHandEvaluator
+from mesa import Mesa  # Classe que gerencia baralho e cartas comunitarias
+from jogador import Jogador  # Classe que representa um jogador individual
+from avaliador import PokerHandEvaluator  # Avaliador de mãos de poker
 
 class PokerGUI:
     def __init__(self, root):
         self.root = root
         self.root.title("Texas Hold'em Poker")
-        self.root.resizable(False, False)
+        self.root.resizable(False, False)  # Desabilita redimensionamento da janela
 
+        # Inicializa os jogadores (1 humano + 2 bots)
         self.jogadores = [Jogador("Você")] + [Jogador(f"Bot {i}") for i in range(1, 3)]
-        self.mesa = Mesa(self.jogadores)
-        self.imagens_cartas = {}
-        self.pot = 0
-        self.fase = 0
-        self.aposta_atual = 0
-        self.apostas_rodada = {}
+        self.mesa = Mesa(self.jogadores)  # Cria a mesa com os jogadores
+        self.imagens_cartas = {}  # Armazena imagens carregadas para evitar carregamento duplicado
+        self.pot = 0  # Total de fichas no pote
+        self.fase = 0  # 0 = pre-flop, 1 = flop, 2 = turn, 3 = river
+        self.aposta_atual = 0  # A maior aposta atual
+        self.apostas_rodada = {}  # Armazena quanto cada jogador já apostou na rodada
 
+        # Canvas principal para desenhar tudo
         self.canvas = tk.Canvas(root, width=800, height=600)
         self.canvas.pack()
 
+        # Imagem de fundo
         self.background_image = ImageTk.PhotoImage(Image.open("assets/background.jpg").resize((800, 600)))
         self.canvas.create_image(0, 0, anchor=tk.NW, image=self.background_image)
 
+        # Cria botões
         self.frame_botoes = tk.Frame(root, bg="")
         self.btn_nova = tk.Button(self.frame_botoes, text="Nova Mão", command=self.nova_mao)
         self.btn_check = tk.Button(self.frame_botoes, text="Check", command=self.check, state='disabled')
@@ -33,27 +37,33 @@ class PokerGUI:
         self.btn_fold = tk.Button(self.frame_botoes, text="Fold", command=self.fold, state='disabled')
         self.btn_resultado = tk.Button(self.frame_botoes, text="Mostrar Resultado", command=self.mostrar_resultado, state='disabled')
 
+        # Empacota os botões horizontalmente
         for btn in [self.btn_nova, self.btn_check, self.btn_raise, self.btn_fold, self.btn_resultado]:
             btn.pack(side=tk.LEFT, padx=5, pady=5)
 
-        self.canvas.create_window(400, 500, window=self.frame_botoes)
+        self.canvas.create_window(400, 500, window=self.frame_botoes)  # Adiciona os botões ao canvas
 
+        # Label do resultado final
         self.lbl_resultado = tk.Label(root, text="", font=("Arial", 12, "bold"), bg="#2e8b57", fg="white", takefocus=0)
         self.resultado_widget = self.canvas.create_window(400, 360, window=self.lbl_resultado)
         self.canvas.itemconfigure(self.resultado_widget, state='hidden')
 
+        # Label do pote
         self.lbl_pot = tk.Label(root, text="", font=("Arial", 14, "bold"), bg="gold", fg="black")
         self.pot_widget = self.canvas.create_window(400, 180, window=self.lbl_pot)
 
+        # Label de fichas do jogador humano
         self.lbl_fichas = tk.Label(root, text="", font=("Arial", 12, "bold"), bg="#2e8b57", fg="white")
         self.canvas.create_window(100, 560, window=self.lbl_fichas)
 
-        self.redesenhar()
+        self.redesenhar()  # Atualiza a interface inicial
 
     def naipe_letra(self, naipe):
+        # Converte símbolo do naipe para letra usada nos arquivos das imagens
         return {'♠': 'S', '♥': 'H', '♦': 'D', '♣': 'C'}[naipe]
 
     def carregar_imagem_carta(self, carta):
+        # Carrega a imagem correspondente à carta e armazena em cache
         try:
             nome = f"{carta.valor}{self.naipe_letra(carta.naipe)}"
             if nome not in self.imagens_cartas:
@@ -66,6 +76,7 @@ class PokerGUI:
             return None
 
     def nova_mao(self):
+        # Inicia uma nova rodada de poker
         self.pot = 0
         self.fase = 0
         self.aposta_atual = 0
@@ -82,15 +93,16 @@ class PokerGUI:
         self.redesenhar()
 
     def check(self):
+        # Verifica se o jogador pode dar check
         jogador = self.jogadores[0]
         valor_apostado = self.apostas_rodada.get(jogador.nome, 0)
         if valor_apostado < self.aposta_atual:
-            # Não pode dar check se está abaixo da aposta atual
-            return
+            return  # Não pode dar check se não igualou a aposta
         self.bot_play()
         self.avancar_fase()
 
     def raise_aposta(self):
+        # Jogador aumenta a aposta atual
         jogador = self.jogadores[0]
         valor_apostado = self.apostas_rodada.get(jogador.nome, 0)
         diferenca = self.aposta_atual - valor_apostado + 100
@@ -103,11 +115,13 @@ class PokerGUI:
         self.avancar_fase()
 
     def fold(self):
+        # Jogador desiste da rodada
         self.jogadores[0].ativo = False
         self.bot_play()
         self.avancar_fase()
 
     def bot_play(self):
+        # Bots decidem se vão pagar ou desistir
         for bot in self.jogadores[1:]:
             if not bot.ativo:
                 continue
@@ -121,6 +135,7 @@ class PokerGUI:
                 bot.ativo = False
 
     def avancar_fase(self):
+        # Passa para a próxima fase do jogo
         if self.fase == 0:
             self.mesa.flop()
         elif self.fase == 1:
@@ -137,6 +152,7 @@ class PokerGUI:
         self.redesenhar()
 
     def mostrar_resultado(self):
+        # Determina o vencedor e mostra o resultado
         ativos = [j for j in self.jogadores if j.ativo]
 
         if len(ativos) == 1:
@@ -173,6 +189,7 @@ class PokerGUI:
         self.redesenhar()
 
     def redesenhar(self):
+        # Atualiza graficamente o estado atual do jogo
         self.canvas.delete("mao")
         self.canvas.delete("comunitaria")
         self.canvas.delete("bots")
@@ -195,7 +212,7 @@ class PokerGUI:
             if img:
                 self.canvas.create_image(x_inicio_comunitarias + i * 80, 240, image=img, tags="comunitaria")
 
-        # Cartas viradas dos bots
+        # Cartas dos bots viradas para baixo
         try:
             verso = self.imagens_cartas['back']
         except:
