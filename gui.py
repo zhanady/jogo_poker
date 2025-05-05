@@ -152,7 +152,6 @@ class PokerGUI:
         self.redesenhar()
 
     def mostrar_resultado(self):
-        # Determina o vencedor e mostra o resultado
         ativos = [j for j in self.jogadores if j.ativo]
 
         if len(ativos) == 1:
@@ -182,11 +181,18 @@ class PokerGUI:
                 tipo = "desconhecido"
 
         vencedor.fichas += self.pot
-        self.lbl_resultado.config(text=f"🏆 {vencedor.nome} venceu com {tipo} e ganhou {self.pot} fichas!")
+
+        # Mostrar todas as mãos dos jogadores ativos
+        resultado_texto = f"🏆 {vencedor.nome} venceu com {tipo} e ganhou {self.pot} fichas!\n\n"
+        for j in ativos:
+            resultado_texto += f"{j.nome}: {j.mostrar_mao()} → {j.resultado}\n"
+
+        self.lbl_resultado.config(text=resultado_texto)
         self.canvas.itemconfigure(self.resultado_widget, state='normal')
         self.pot = 0
         self.btn_resultado.config(state='disabled')
         self.redesenhar()
+
 
     def redesenhar(self):
         # Atualiza graficamente o estado atual do jogo
